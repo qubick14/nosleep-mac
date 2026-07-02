@@ -11,6 +11,8 @@ struct ControlPanelView: View {
                 ForEach(PowerFeature.allCases) { feature in
                     FeatureControlView(feature: feature, store: store)
                 }
+
+                LidSleepControlView(store: store)
             }
 
             Divider()
@@ -137,6 +139,55 @@ struct FeatureControlView: View {
             }
 
             if let error = store.state(for: feature).lastError {
+                Text(error)
+                    .font(.caption)
+                    .foregroundStyle(.red)
+            }
+        }
+        .padding(12)
+        .background(.quaternary.opacity(0.55), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+    }
+}
+
+struct LidSleepControlView: View {
+    @ObservedObject var store: NoSleepStore
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(alignment: .top, spacing: 12) {
+                Toggle(
+                    isOn: Binding(
+                        get: { store.lidSleepDisabled },
+                        set: { store.toggleLidSleepDisabled($0) }
+                    )
+                ) {
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text("合盖不休眠")
+                            .font(.headline)
+
+                        Text("彻底禁用系统睡眠，合上屏幕也不会休眠或关机，需要管理员密码")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+                }
+                .toggleStyle(.switch)
+                .disabled(store.lidSleepBusy)
+
+                Spacer(minLength: 8)
+
+                if store.lidSleepBusy {
+                    ProgressView()
+                        .controlSize(.small)
+                }
+            }
+
+            if store.lidSleepDisabled {
+                Text("已彻底禁用系统睡眠，请记得手动关闭，否则合盖后会持续耗电")
+                    .font(.caption)
+                    .foregroundStyle(.orange)
+            }
+
+            if let error = store.lidSleepError {
                 Text(error)
                     .font(.caption)
                     .foregroundStyle(.red)

@@ -36,7 +36,7 @@ final class StatusBarController: NSObject, NSPopoverDelegate {
     private func configurePopover() {
         popover.behavior = .transient
         popover.delegate = self
-        popover.contentSize = NSSize(width: 390, height: 520)
+        popover.contentSize = NSSize(width: 390, height: 620)
         popover.contentViewController = NSHostingController(rootView: ControlPanelView(store: store))
     }
 

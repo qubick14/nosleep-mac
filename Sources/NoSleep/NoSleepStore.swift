@@ -13,12 +13,18 @@ final class NoSleepStore: ObservableObject {
     @Published var selectedDurations: [PowerFeature: TimeInterval]
     @Published var unifiedDuration: TimeInterval = DurationOption.oneHour.seconds
 
+    @Published private(set) var lidSleepDisabled = false
+    @Published private(set) var lidSleepBusy = false
+    @Published var lidSleepError: String?
+
     private let assertions = PowerAssertionManager()
+    private let lidSleepController = LidSleepController()
     private var timer: Timer?
 
     init() {
         states = Dictionary(uniqueKeysWithValues: PowerFeature.allCases.map { ($0, FeatureState()) })
         selectedDurations = Dictionary(uniqueKeysWithValues: PowerFeature.allCases.map { ($0, DurationOption.oneHour.seconds) })
+        lidSleepDisabled = lidSleepController.currentDisableSleepValue() ?? false
 
         timer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in
             Task { @MainActor in
@@ -28,11 +34,11 @@ final class NoSleepStore: ObservableObject {
     }
 
     var hasActiveFeature: Bool {
-        states.values.contains { $0.isEnabled }
+        states.values.contains { $0.isEnabled } || lidSleepDisabled
     }
 
     var activeFeatureCount: Int {
-        states.values.filter { $0.isEnabled }.count
+        states.values.filter { $0.isEnabled }.count + (lidSleepDisabled ? 1 : 0)
     }
 
     var nearestRemainingText: String? {
@@ -92,6 +98,31 @@ final class NoSleepStore: ObservableObject {
         for feature in PowerFeature.allCases {
             states[feature] = FeatureState(isEnabled: false, expiresAt: nil, lastError: nil)
         }
+
+        if lidSleepDisabled {
+            toggleLidSleepDisabled(false)
+        }
+    }
+
+    func toggleLidSleepDisabled(_ enabled: Bool) {
+        guard !lidSleepBusy else {
+            return
+        }
+
+        lidSleepBusy = true
+        lidSleepError = nil
+
+        // pmset requires administrator privileges, which surfaces a blocking
+        // system authorization dialog. Running this synchronously mirrors how
+        // other privileged-command apps behave while that modal is on screen.
+        do {
+            try lidSleepController.setDisableSleep(enabled)
+            lidSleepDisabled = enabled
+        } catch {
+            lidSleepError = error.localizedDescription
+        }
+
+        lidSleepBusy = false
     }
 
     func applyUnifiedDuration() {
